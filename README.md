@@ -13,6 +13,9 @@ Feita para agrônomos, técnicos e operadores que querem conferir a regulagem no
 | **Taxa de aplicação** | Quantos litros por hectare estão sendo aplicados, a partir da vazão medida no bico. |
 | **Calda necessária / tanques** | Volume total de calda para a área e, opcionalmente, quantos tanques serão necessários e quanto preparar no último. |
 | **Área tratada por hora** | Capacidade operacional (ha/h), teórica ou considerando a eficiência de campo. |
+| **Produto por tanque** | Quanto de cada produto comercial (L ou kg) vai no tanque cheio, no último tanque e no total da aplicação. |
+| **Uniformidade dos bicos** | Média, coeficiente de variação e quais bicos estão fora da tolerância (padrão ±10%) e precisam ser trocados. |
+| **Delta T** | Condição climática para aplicação a partir da temperatura e da umidade: ideal, marginal ou imprópria. |
 
 ## Como usar
 
@@ -36,6 +39,9 @@ python main.py
   3 - Taxa de aplicação
   4 - Calda necessária / tanques
   5 - Área tratada por hora
+  6 - Produto por tanque
+  7 - Uniformidade dos bicos
+  8 - Delta T (clima para aplicação)
   0 - Sair
 
 Escolha uma opção: 4
@@ -74,6 +80,20 @@ tanques_necessarios(taxa_l_ha=150, area_ha=40, capacidade_tanque_l=2500)
 | Taxa de aplicação | `Taxa = Q × 600 / (V × e)` | Taxa em L/ha |
 | Calda necessária | `Calda = Taxa × Área` | Calda em L, Área em ha |
 | Área tratada por hora | `Ce = V × L / 10 × Ef` | Ce em ha/h, L = largura da barra em m, Ef = eficiência (0 a 1) |
+| Produto por tanque | `Produto = Dose × (Volume do tanque / Taxa)` | Dose em L/ha ou kg/ha |
+| Uniformidade | `CV = desvio padrão / média × 100` e `desvio = (Q − Q_ref) / Q_ref × 100` | % |
+| Delta T | `ΔT = T − Tbu` | °C; Tbu = temperatura de bulbo úmido (Stull, 2011) |
+
+**Sobre o Delta T:** é a diferença entre a temperatura do ar e a de bulbo úmido, e indica a velocidade de evaporação das gotas.
+
+| Delta T | Condição |
+|---|---|
+| abaixo de 2 | Marginal: ar muito úmido, gotas finas ficam em suspensão e podem derivar |
+| 2 a 8 | Ideal |
+| 8 a 10 | Marginal: evaporação alta, usar gotas maiores |
+| acima de 10 | Impróprio: não aplicar |
+
+A temperatura de bulbo úmido é calculada pela equação de Stull (2011), válida para umidade entre 5% e 99% e temperatura entre −20 °C e 50 °C. O Delta T não substitui a observação do vento nem a recomendação da bula.
 
 **Sobre a pressão:** em bicos hidráulicos, a vazão varia com a raiz quadrada da pressão. Para dobrar a vazão, é preciso quadruplicar a pressão. Por isso, quando a pressão calculada sai muito fora da faixa recomendada pelo fabricante, o melhor caminho costuma ser trocar o bico, e não a pressão.
 
@@ -100,9 +120,10 @@ Se tudo estiver certo, aparece `Tudo certo!`.
 
 ## Próximos passos
 
+- [ ] Sugestão de bicos a partir da vazão e da faixa de pressão
 - [ ] Calibração de plantadeira (sementes por metro e população)
 - [ ] Tempo de coleta de volume no bico para conferência no campo
-- [ ] Faixa de pressão recomendada por modelo de bico
+- [ ] Conversão de unidades (alqueire, psi/bar, gal/ac)
 
 ## Autor
 

@@ -12,6 +12,9 @@ from pulverizador import (
     calda_necessaria,
     tanques_necessarios,
     area_tratada_por_hora,
+    produto_por_tanque,
+    uniformidade_bicos,
+    delta_t,
 )
 
 
@@ -99,12 +102,87 @@ def opcao_area_hora():
     print(f"\n>> Área tratada: {fmt(area)} ha/h")
 
 
+def opcao_produto_tanque():
+    print("\n--- Produto por tanque ---")
+    taxa = ler_numero("Taxa de aplicação (L/ha): ")
+    area = ler_numero("Área a aplicar (ha): ")
+    capacidade = ler_numero("Capacidade do tanque (L): ")
+
+    produtos = []
+    print("\nCadastre os produtos (Enter no nome para terminar).")
+    while True:
+        nome = input(f"Produto {len(produtos) + 1} - nome: ").strip()
+        if nome == "":
+            break
+        unidade = input("  Unidade (L ou kg) [Enter = L]: ").strip() or "L"
+        dose = ler_numero(f"  Dose ({unidade}/ha): ")
+        produtos.append({"nome": nome, "dose_ha": dose, "unidade": unidade})
+
+    r = produto_por_tanque(produtos, taxa, area, capacidade)
+
+    print(f"\n>> Calda total: {fmt(r['calda_total_l'], 0)} L em {r['tanques']} tanque(s)")
+    tem_ultimo_diferente = r["tanques"] > 1 and r["volume_ultimo_l"] < capacidade
+    for p in r["produtos"]:
+        u = p["unidade"]
+        print(f"\n   {p['nome']}")
+        if r["tanques"] == 1:
+            print(f"     Tanque único ({fmt(r['volume_ultimo_l'], 0)} L): {fmt(p['ultimo_tanque'])} {u}")
+        else:
+            print(f"     Tanque cheio ({fmt(capacidade, 0)} L): {fmt(p['tanque_cheio'])} {u}")
+            if tem_ultimo_diferente:
+                print(f"     Último tanque ({fmt(r['volume_ultimo_l'], 0)} L): {fmt(p['ultimo_tanque'])} {u}")
+        print(f"     Total da aplicação: {fmt(p['total'])} {u}")
+    print("\n   Complete cada tanque com água até o volume indicado.")
+
+
+def opcao_uniformidade():
+    print("\n--- Uniformidade dos bicos ---")
+    print("Digite a vazão medida em cada bico (L/min). Enter vazio para terminar.")
+    vazoes = []
+    while True:
+        v = ler_numero(f"Bico {len(vazoes) + 1}: ", opcional=True)
+        if v is None:
+            break
+        vazoes.append(v)
+
+    alvo = ler_numero(
+        "Vazão nominal do bico (L/min) [Enter para usar a média]: ", opcional=True
+    )
+    tolerancia = ler_numero("Tolerância (%) [Enter = 10]: ", opcional=True, padrao=10)
+
+    r = uniformidade_bicos(vazoes, alvo, tolerancia)
+    ref_nome = "vazão nominal" if alvo else "média"
+
+    print(f"\n>> Média: {fmt(r['media'], 3)} L/min")
+    print(f">> Coeficiente de variação: {fmt(r['cv_pct'], 1)}%")
+    if not r["bicos_fora"]:
+        print(f">> Todos os bicos dentro de ±{fmt(tolerancia, 0)}% da {ref_nome}.")
+    else:
+        print(f">> Bicos fora de ±{fmt(tolerancia, 0)}% da {ref_nome} ({fmt(r['referencia'], 3)} L/min):")
+        for b in r["bicos_fora"]:
+            sinal = "+" if b["desvio_pct"] > 0 else ""
+            print(f"   Bico {b['bico']}: {fmt(b['vazao'], 3)} L/min ({sinal}{fmt(b['desvio_pct'], 1)}%) -> trocar")
+
+
+def opcao_delta_t():
+    print("\n--- Delta T (condição para aplicação) ---")
+    temperatura = ler_numero("Temperatura do ar (°C): ")
+    umidade = ler_numero("Umidade relativa (%): ")
+    dt, classe = delta_t(temperatura, umidade)
+    print(f"\n>> Delta T: {fmt(dt, 1)} °C")
+    print(f">> {classe}")
+    print("   Referência: 2 a 8 ideal | 8 a 10 ou abaixo de 2 marginal | acima de 10 impróprio")
+
+
 OPCOES = {
     "1": ("Vazão por bico", opcao_vazao),
     "2": ("Pressão necessária", opcao_pressao),
     "3": ("Taxa de aplicação", opcao_taxa),
     "4": ("Calda necessária / tanques", opcao_calda),
     "5": ("Área tratada por hora", opcao_area_hora),
+    "6": ("Produto por tanque", opcao_produto_tanque),
+    "7": ("Uniformidade dos bicos", opcao_uniformidade),
+    "8": ("Delta T (clima para aplicação)", opcao_delta_t),
 }
 
 

@@ -8,9 +8,13 @@ Ferramentas:
     calda_necessaria      -- volume total de calda para a área (L)
     tanques_necessarios   -- quantos tanques a aplicação vai precisar
     area_tratada_por_hora -- capacidade operacional (ha/h)
+    produto_por_tanque    -- quanto de cada produto vai em cada tanque
+    uniformidade_bicos    -- média, CV e bicos fora da tolerância
+    delta_t               -- condição climática para aplicação
 """
 
 import math
+import statistics
 
 
 def _validar_positivos(**valores):
@@ -125,6 +129,129 @@ def area_tratada_por_hora(velocidade_km_h, largura_barra_m, eficiencia=1.0):
     return velocidade_km_h * largura_barra_m / 10 * eficiencia
 
 
+def produto_por_tanque(produtos, taxa_l_ha, area_ha, capacidade_tanque_l):
+    """
+    Quanto de cada produto colocar em cada tanque.
+
+    produtos: lista de dicionários, um por produto:
+        [{"nome": "Herbicida X", "dose_ha": 2.0, "unidade": "L"}, ...]
+        dose_ha = dose do produto comercial por hectare (L/ha ou kg/ha).
+
+    Retorna um dicionário com os dados de tanques_necessarios e, para cada
+    produto, a quantidade no tanque cheio, no último tanque e no total.
+
+    Lógica: um tanque cheio cobre (capacidade / taxa) hectares, então leva
+    dose x essa área de produto. O último tanque cobre a área que sobra.
+    """
+    if not produtos:
+        raise ValueError("Informe pelo menos um produto")
+
+    tanques = tanques_necessarios(taxa_l_ha, area_ha, capacidade_tanque_l)
+    area_tanque_cheio = tanques["area_por_tanque_ha"]
+    area_ultimo = tanques["volume_ultimo_l"] / taxa_l_ha
+
+    resultado_produtos = []
+    for p in produtos:
+        _validar_positivos(dose_ha=p["dose_ha"])
+        resultado_produtos.append({
+            "nome": p["nome"],
+            "unidade": p.get("unidade", "L"),
+            "tanque_cheio": p["dose_ha"] * area_tanque_cheio,
+            "ultimo_tanque": p["dose_ha"] * area_ultimo,
+            "total": p["dose_ha"] * area_ha,
+        })
+
+    tanques["produtos"] = resultado_produtos
+    return tanques
+
+
+def uniformidade_bicos(vazoes_l_min, vazao_alvo_l_min=None, tolerancia_pct=10):
+    """
+    Avalia a uniformidade de vazão entre os bicos da barra.
+
+    vazoes_l_min    -- lista com a vazão medida em cada bico (L/min)
+    vazao_alvo_l_min -- vazão nominal/desejada. Se não informada, usa a média.
+    tolerancia_pct  -- desvio máximo aceito em relação à referência (padrão 10%)
+
+    Retorna:
+        media, desvio_padrao, cv_pct (coeficiente de variação),
+        referencia (alvo ou média) e bicos_fora: lista de
+        {"bico": nº (começando em 1), "vazao": ..., "desvio_pct": ...}
+    """
+    if len(vazoes_l_min) < 2:
+        raise ValueError("Informe a vazão de pelo menos 2 bicos")
+    for i, v in enumerate(vazoes_l_min, start=1):
+        if v <= 0:
+            raise ValueError(f"Vazão do bico {i} deve ser maior que zero (recebido: {v})")
+    _validar_positivos(tolerancia_pct=tolerancia_pct)
+
+    media = statistics.mean(vazoes_l_min)
+    desvio = statistics.stdev(vazoes_l_min)
+    referencia = vazao_alvo_l_min if vazao_alvo_l_min else media
+
+    bicos_fora = []
+    for i, v in enumerate(vazoes_l_min, start=1):
+        desvio_pct = (v - referencia) / referencia * 100
+        if abs(desvio_pct) > tolerancia_pct:
+            bicos_fora.append({"bico": i, "vazao": v, "desvio_pct": desvio_pct})
+
+    return {
+        "media": media,
+        "desvio_padrao": desvio,
+        "cv_pct": desvio / media * 100,
+        "referencia": referencia,
+        "bicos_fora": bicos_fora,
+    }
+
+
+def temperatura_bulbo_umido(temperatura_c, umidade_pct):
+    """
+    Temperatura de bulbo úmido (°C) pela equação de Stull (2011).
+    Válida para umidade entre 5% e 99% e temperatura entre -20 °C e 50 °C.
+    """
+    t, ur = temperatura_c, umidade_pct
+    return (
+        t * math.atan(0.151977 * (ur + 8.313659) ** 0.5)
+        + math.atan(t + ur)
+        - math.atan(ur - 1.676331)
+        + 0.00391838 * ur ** 1.5 * math.atan(0.023101 * ur)
+        - 4.686035
+    )
+
+
+def delta_t(temperatura_c, umidade_pct):
+    """
+    Delta T = temperatura do ar - temperatura de bulbo úmido.
+    Indica a taxa de evaporação das gotas e o risco da aplicação.
+
+    Classificação:
+        < 2       -> marginal: ar muito úmido, gotas finas ficam em suspensão
+                     e podem derivar; atenção a inversão térmica
+        2 a 8     -> ideal
+        8 a 10    -> marginal: evaporação alta, usar gotas maiores
+        > 10      -> impróprio: evaporação excessiva, não aplicar
+
+    Retorna (delta_t, classificacao).
+    """
+    if not 5 <= umidade_pct <= 99:
+        raise ValueError(f"'umidade_pct' deve estar entre 5 e 99 (recebido: {umidade_pct})")
+    if not -20 <= temperatura_c <= 50:
+        raise ValueError(f"'temperatura_c' deve estar entre -20 e 50 (recebido: {temperatura_c})")
+
+    dt = temperatura_c - temperatura_bulbo_umido(temperatura_c, umidade_pct)
+
+    if dt < 2:
+        classe = "Marginal (ar muito úmido, risco de deriva de gotas finas)"
+    elif dt <= 8:
+        classe = "Ideal para aplicação"
+    elif dt <= 10:
+        classe = "Marginal (evaporação alta, use gotas maiores)"
+    else:
+        classe = "Impróprio (evaporação excessiva, não aplicar)"
+
+    return dt, classe
+
+
 # ---------------------------------------------------------------
 # Testes rápidos: rode "python pulverizador.py" no terminal.
 # ---------------------------------------------------------------
@@ -170,5 +297,37 @@ if __name__ == "__main__":
     assert round(area_tratada_por_hora(12, 36), 2) == 43.2
     assert round(area_tratada_por_hora(12, 36, 0.7), 2) == 30.24
     _espera_erro(area_tratada_por_hora, 12, 36, 1.5)
+
+    # Produto por tanque: 150 L/ha, 40 ha, tanque 2500 L (16,67 ha por tanque)
+    # Herbicida 2 L/ha -> 33,33 L no tanque cheio, 13,33 L no último, 80 L no total
+    r = produto_por_tanque(
+        [{"nome": "Herbicida", "dose_ha": 2, "unidade": "L"},
+         {"nome": "Adjuvante", "dose_ha": 0.5, "unidade": "L"}],
+        150, 40, 2500,
+    )
+    herb = r["produtos"][0]
+    assert round(herb["tanque_cheio"], 2) == 33.33
+    assert round(herb["ultimo_tanque"], 2) == 13.33
+    assert round(herb["total"], 2) == 80.0
+    # conferência: 2 tanques cheios + último = total
+    assert round(2 * herb["tanque_cheio"] + herb["ultimo_tanque"], 6) == 80.0
+    _espera_erro(produto_por_tanque, [], 150, 40, 2500)
+
+    # Uniformidade: bico 4 com 0,95 L/min está 18,75% acima do alvo de 0,8
+    u = uniformidade_bicos([0.80, 0.82, 0.78, 0.95, 0.81], vazao_alvo_l_min=0.8)
+    assert len(u["bicos_fora"]) == 1 and u["bicos_fora"][0]["bico"] == 4
+    assert round(u["bicos_fora"][0]["desvio_pct"], 2) == 18.75
+    # Sem alvo, usa a média como referência
+    u = uniformidade_bicos([0.80, 0.80, 0.80, 0.80])
+    assert u["cv_pct"] == 0 and u["bicos_fora"] == []
+    _espera_erro(uniformidade_bicos, [0.8])
+
+    # Delta T: 20 °C e 50% -> bulbo úmido ~13,7 °C, delta T ~6,3 (ideal)
+    dt, classe = delta_t(20, 50)
+    assert round(temperatura_bulbo_umido(20, 50), 1) == 13.7
+    assert 6.0 < dt < 6.6 and classe.startswith("Ideal")
+    assert delta_t(35, 25)[1].startswith("Impróprio")
+    assert delta_t(18, 95)[1].startswith("Marginal (ar")
+    _espera_erro(delta_t, 25, 120)
 
     print("Tudo certo!")
