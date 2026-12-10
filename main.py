@@ -16,6 +16,7 @@ from pulverizador import (
     uniformidade_bicos,
     delta_t,
 )
+from bicos import sugerir_bicos, normalizar_classe, NOMES_CLASSE
 
 
 def ler_numero(pergunta, opcional=False, padrao=None):
@@ -174,6 +175,43 @@ def opcao_delta_t():
     print("   Referência: 2 a 8 ideal | 8 a 10 ou abaixo de 2 marginal | acima de 10 impróprio")
 
 
+def opcao_sugestao_bicos():
+    print("\n--- Sugestão de bicos ---")
+    taxa = ler_numero("Taxa de aplicação (L/ha): ")
+    velocidade = ler_numero("Velocidade de trabalho (km/h): ")
+    espacamento = ler_numero("Espaçamento entre bicos (m) [Enter = 0,5]: ", opcional=True, padrao=0.5)
+    vazao = vazao_por_bico(taxa, velocidade, espacamento)
+    print(f"   Vazão necessária por bico: {fmt(vazao, 3)} L/min")
+
+    print("\nClasse de gota desejada (separe por vírgula: F, M, C, VC, XC, UC")
+    print("ou as siglas nacionais F, M, G, MG, EG, UG). Enter = qualquer.")
+    txt = input("Classes: ").strip()
+    classes = [normalizar_classe(c) for c in txt.split(",") if c.strip()] if txt else None
+
+    print("\nTipo de bico: 1 Leque padrão | 2 Leque duplo | 3 Pré-orifício | 4 Indução de ar | 5 Cone")
+    txt = input("Tipos (ex.: 3,4) [Enter = todos]: ").strip()
+    mapa = {"1": "Leque padrão", "2": "Leque duplo", "3": "Pré-orifício", "4": "Indução de ar", "5": "Cone"}
+    tipos = [mapa[t.strip()] for t in txt.split(",") if t.strip() in mapa] if txt else None
+
+    txt = input("Fabricantes (TeeJet, Magnojet, Jacto, John Deere) [Enter = todos]: ").strip()
+    fabricantes = [f.strip() for f in txt.split(",") if f.strip()] if txt else None
+
+    p_min = ler_numero("Pressão mínima (bar) [Enter = sem limite]: ", opcional=True)
+    p_max = ler_numero("Pressão máxima (bar) [Enter = sem limite]: ", opcional=True)
+
+    lista = sugerir_bicos(vazao, p_min, p_max, classes, tipos, fabricantes, limite=15)
+    if not lista:
+        print("\n>> Nenhum bico da base atende a esses critérios. Tente afrouxar os filtros.")
+        return
+    print(f"\n>> {len(lista)} melhores opções (as primeiras trabalham mais perto do meio da faixa de pressão):\n")
+    print(f"   {'Fabricante':<11} {'Modelo':<22} {'Tipo':<26} {'Pressão':>11}  Gota")
+    for r in lista:
+        pressao = f"{fmt(r['pressao_bar'], 1)} bar"
+        print(f"   {r['fabricante']:<11} {r['modelo']:<22} {r['tipo']:<26} {pressao:>11}  "
+              f"{r['classe_gota']} ({NOMES_CLASSE[r['classe_gota']]})")
+    print("\n   Confira sempre a recomendação da bula e o catálogo do fabricante.")
+
+
 OPCOES = {
     "1": ("Vazão por bico", opcao_vazao),
     "2": ("Pressão necessária", opcao_pressao),
@@ -183,6 +221,7 @@ OPCOES = {
     "6": ("Produto por tanque", opcao_produto_tanque),
     "7": ("Uniformidade dos bicos", opcao_uniformidade),
     "8": ("Delta T (clima para aplicação)", opcao_delta_t),
+    "9": ("Sugestão de bicos", opcao_sugestao_bicos),
 }
 
 

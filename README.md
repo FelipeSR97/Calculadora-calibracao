@@ -16,6 +16,7 @@ Feita para agrônomos, técnicos e operadores que querem conferir a regulagem no
 | **Produto por tanque** | Quanto de cada produto comercial (L ou kg) vai no tanque cheio, no último tanque e no total da aplicação. |
 | **Uniformidade dos bicos** | Média, coeficiente de variação e quais bicos estão fora da tolerância (padrão ±10%) e precisam ser trocados. |
 | **Delta T** | Condição climática para aplicação a partir da temperatura e da umidade: ideal, marginal ou imprópria. |
+| **Sugestão de bicos** | A partir da taxa, velocidade e espaçamento, lista os bicos que entregam a vazão necessária, com a pressão de trabalho e a classe de gota. Filtra por classe de gota, tipo, fabricante e faixa de pressão. |
 
 ## Como usar
 
@@ -42,6 +43,7 @@ python main.py
   6 - Produto por tanque
   7 - Uniformidade dos bicos
   8 - Delta T (clima para aplicação)
+  9 - Sugestão de bicos
   0 - Sair
 
 Escolha uma opção: 4
@@ -99,28 +101,57 @@ A temperatura de bulbo úmido é calculada pela equação de Stull (2011), váli
 
 **Sobre a eficiência:** a capacidade teórica (eficiência de 100%) considera a máquina aplicando o tempo todo. No campo, manobras, abastecimentos e deslocamentos costumam deixar a eficiência entre 60% e 80%.
 
+## Base de bicos
+
+A sugestão de bicos usa a base `dados/bicos.csv`, com uma linha por fabricante, modelo e pressão:
+
+| Coluna | Conteúdo |
+|---|---|
+| `fabricante` | TeeJet, Magnojet, Jacto ou John Deere |
+| `familia` | Linha do bico (ex.: AIXR, AD-IA, AVI, ULD) |
+| `tipo` | Leque padrão, leque duplo, pré-orifício, indução de ar, cone... |
+| `angulo` | Ângulo do jato (graus) |
+| `modelo` | Código do bico |
+| `tamanho` | Tamanho ISO de vazão (015, 02, 025...) ou código do fabricante (cones) |
+| `pressao_bar` | Pressão (bar) |
+| `vazao_l_min` | Vazão por bico (L/min) |
+| `classe_gota` | Classe de gota pela norma ISO 25358 / ASABE S572 (XF, VF, F, M, C, VC, XC, UC) |
+
+São cerca de 650 modelos e 4.700 pontos de pressão. A faixa de pressão de cada modelo é a faixa que aparece na tabela do catálogo. Entre dois pontos, a pressão necessária é interpolada pela relação vazão² ∝ pressão.
+
+Siglas nacionais equivalentes: MF = VF, G = C, MG = VC, EG = XC, UG = UC.
+
+**Fontes:** tabelas dos catálogos de pontas de pulverização da TeeJet, Magnojet, Jacto e John Deere (pontas ULD, LDA, LDX, GAT e HCX). Ficaram de fora os bicos de faixa, defletores, sem barra e de fertilizante. As vazões John Deere dos bicos de leque foram calculadas a partir da vazão a 3 bar, e conferem com as tabelas do catálogo. Parte das tabelas Jacto foi transcrita de imagem: se encontrar alguma divergência, abra uma issue.
+
+Os dados servem como apoio. Confira sempre o catálogo do fabricante e a bula do produto.
+
 ## Estrutura do projeto
 
 ```
 calculadora-calibracao/
 ├── pulverizador.py   # funções de cálculo e testes
+├── bicos.py          # sugestão de bicos a partir da base
+├── dados/
+│   └── bicos.csv     # base de bicos dos catálogos
 ├── main.py           # menu interativo no terminal
 └── README.md
 ```
 
 ## Testes
 
-Os testes ficam no final do `pulverizador.py`. Para rodar:
+Os testes ficam no final de `pulverizador.py` e `bicos.py`. Para rodar:
 
 ```bash
 python pulverizador.py
+python bicos.py
 ```
 
 Se tudo estiver certo, aparece `Tudo certo!`.
 
 ## Próximos passos
 
-- [ ] Sugestão de bicos a partir da vazão e da faixa de pressão
+- [x] Sugestão de bicos a partir da vazão e da faixa de pressão
+- [ ] Aplicativo (interface gráfica)
 - [ ] Calibração de plantadeira (sementes por metro e população)
 - [ ] Tempo de coleta de volume no bico para conferência no campo
 - [ ] Conversão de unidades (alqueire, psi/bar, gal/ac)
