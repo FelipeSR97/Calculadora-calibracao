@@ -1,2 +1,111 @@
-# Calculadora-calibracao
-Um programa de linha de comando que calcula a calibração de pulverizador (vazão por bico, L/ha, velocidade) e de plantadeira (sementes por metro, população). Você entra com os dados e ele devolve o resultado com validação.
+# Calculadora de Calibração de Pulverizador
+
+Ferramenta de linha de comando em Python para os cálculos do dia a dia na calibração de pulverizadores agrícolas: vazão por bico, pressão de trabalho, taxa de aplicação, volume de calda, número de tanques e capacidade operacional.
+
+Feita para agrônomos, técnicos e operadores que querem conferir a regulagem no campo sem depender de planilha.
+
+## Funcionalidades
+
+| Ferramenta | O que responde |
+|---|---|
+| **Vazão por bico** | Qual vazão (L/min) cada bico precisa entregar para atingir a taxa desejada. Serve para escolher o modelo de bico. |
+| **Pressão necessária** | Qual pressão usar para o bico entregar a vazão desejada, a partir de um ponto da tabela do fabricante. |
+| **Taxa de aplicação** | Quantos litros por hectare estão sendo aplicados, a partir da vazão medida no bico. |
+| **Calda necessária / tanques** | Volume total de calda para a área e, opcionalmente, quantos tanques serão necessários e quanto preparar no último. |
+| **Área tratada por hora** | Capacidade operacional (ha/h), teórica ou considerando a eficiência de campo. |
+
+## Como usar
+
+Requisito: Python 3.8 ou superior. Não há dependências externas.
+
+```bash
+git clone https://github.com/FelipeSR97/calculadora-calibracao.git
+cd calculadora-calibracao
+python main.py
+```
+
+### Exemplo
+
+```
+=============================================
+  CALCULADORA DE CALIBRAÇÃO DE PULVERIZADOR
+=============================================
+
+  1 - Vazão por bico
+  2 - Pressão necessária
+  3 - Taxa de aplicação
+  4 - Calda necessária / tanques
+  5 - Área tratada por hora
+  0 - Sair
+
+Escolha uma opção: 4
+
+--- Calda necessária ---
+Taxa de aplicação (L/ha): 150
+Área a aplicar (ha): 40
+Capacidade do tanque (L) [Enter para pular]: 2500
+
+>> Calda necessária: 6.000 L
+>> Tanques: 3
+   (2 cheio(s) + último com 1.000 L)
+>> Área por tanque cheio: 16,67 ha
+```
+
+O programa aceita vírgula ou ponto como separador decimal e mostra os resultados no padrão brasileiro.
+
+### Usando as funções no seu próprio código
+
+```python
+from pulverizador import vazao_por_bico, tanques_necessarios
+
+vazao_por_bico(taxa_l_ha=100, velocidade_km_h=10, espacamento_m=0.5)
+# 0.833 L/min
+
+tanques_necessarios(taxa_l_ha=150, area_ha=40, capacidade_tanque_l=2500)
+# {'calda_total_l': 6000, 'tanques': 3, 'volume_ultimo_l': 1000, 'area_por_tanque_ha': 16.666...}
+```
+
+## Fórmulas
+
+| Cálculo | Fórmula | Unidades |
+|---|---|---|
+| Vazão por bico | `Q = Taxa × V × e / 600` | Q em L/min, Taxa em L/ha, V em km/h, e em m |
+| Pressão necessária | `P₂ = P₁ × (Q₂ / Q₁)²` | P na mesma unidade da referência (bar ou psi) |
+| Taxa de aplicação | `Taxa = Q × 600 / (V × e)` | Taxa em L/ha |
+| Calda necessária | `Calda = Taxa × Área` | Calda em L, Área em ha |
+| Área tratada por hora | `Ce = V × L / 10 × Ef` | Ce em ha/h, L = largura da barra em m, Ef = eficiência (0 a 1) |
+
+**Sobre a pressão:** em bicos hidráulicos, a vazão varia com a raiz quadrada da pressão. Para dobrar a vazão, é preciso quadruplicar a pressão. Por isso, quando a pressão calculada sai muito fora da faixa recomendada pelo fabricante, o melhor caminho costuma ser trocar o bico, e não a pressão.
+
+**Sobre a eficiência:** a capacidade teórica (eficiência de 100%) considera a máquina aplicando o tempo todo. No campo, manobras, abastecimentos e deslocamentos costumam deixar a eficiência entre 60% e 80%.
+
+## Estrutura do projeto
+
+```
+calculadora-calibracao/
+├── pulverizador.py   # funções de cálculo e testes
+├── main.py           # menu interativo no terminal
+└── README.md
+```
+
+## Testes
+
+Os testes ficam no final do `pulverizador.py`. Para rodar:
+
+```bash
+python pulverizador.py
+```
+
+Se tudo estiver certo, aparece `Tudo certo!`.
+
+## Próximos passos
+
+- [ ] Calibração de plantadeira (sementes por metro e população)
+- [ ] Tempo de coleta de volume no bico para conferência no campo
+- [ ] Faixa de pressão recomendada por modelo de bico
+
+## Autor
+
+**Felipe Santos** — Engenheiro Agrônomo, especialista em Mecanização Agrícola e Agricultura de Precisão.
+
+[GitHub](https://github.com/FelipeSR97)
